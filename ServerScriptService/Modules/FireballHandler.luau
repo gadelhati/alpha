@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/FireballHandler.server.luau
+-- ServerScriptService/Modules/FireballHandler.luau
 
 local FireballConfig = require(script.Parent.FireballConfig)
 local PlayerDataManager = require(script.Parent.PlayerDataManager)

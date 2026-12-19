@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/PlayerStatsManager.server.luau
+-- ServerScriptService/Modules/PlayerStatsManager.luau
 
 local ServerConfig = require(script.Parent.ServerConfig)
 local PlayerDataManager = require(script.Parent.PlayerDataManager)

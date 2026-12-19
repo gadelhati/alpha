@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/SprintHandler.server.luau
+-- ServerScriptService/Modules/SprintHandler.luau
 
 local ServerConfig = require(script.Parent.ServerConfig)
 local PlayerDataManager = require(script.Parent.PlayerDataManager)

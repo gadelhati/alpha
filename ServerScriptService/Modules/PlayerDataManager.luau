@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/PlayerDataManager.server.luau
+-- ServerScriptService/Modules/PlayerDataManager.luau
 
 local DataStoreService = game:GetService("DataStoreService")
 local ServerConfig = require(script.Parent.ServerConfig)

@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/CombatHandler.server.luau
+-- ServerScriptService/Modules/CombatHandler.luau
 
 local ServerConfig = require(script.Parent.ServerConfig)
 local PlayerDataManager = require(script.Parent.PlayerDataManager)

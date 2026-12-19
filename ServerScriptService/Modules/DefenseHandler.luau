@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/DefenseHandler.server.luau
+-- ServerScriptService/Modules/DefenseHandler.luau
 
 local DefenseHandler = {}
 

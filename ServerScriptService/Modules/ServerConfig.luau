@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/ServerConfig.server.luau
+-- ServerScriptService/Modules/ServerConfig.luau
 
 local ServerConfig = {}
 

@@ -1,4 +1,4 @@
--- ServerScriptService/Modules/FireballConfig.server.luau
+-- ServerScriptService/Modules/FireballConfig.luau
 
 local FireballConfig = {}
 
