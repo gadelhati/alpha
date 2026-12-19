@@ -1,3 +1,5 @@
+-- StarterPlayer/StarterPlayerScripts/Sound.client.luau
+
 --!strict
 -- ComandoPorSom (LocalScript) -> colocar em StarterPlayer > StarterPlayerScripts
 -- Classifica o som do microfone em plosiva, fricativa ou vogal (curta/longa)
