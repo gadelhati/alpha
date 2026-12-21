@@ -12,35 +12,26 @@
 --   AH    -> vogal curta     -> avançar / sprint
 --   AAAH  -> vogal longa     -> escudo / block
 --
--- IMPORTANTE: AudioAnalyzer:GetSpectrum() devolve SEMPRE um array vazio quando a
--- entrada vem de um AudioDeviceInput (restrição do Roblox para microfones). Por isso
--- as "altas" ficavam em 0.00. Aqui elas são medidas com um AudioFilter passa-altas
--- ligado a um segundo AudioAnalyzer: altas = energia acima de FREQ_CORTE_ALTA.
---
--- Na partida há uma calibração rápida (AH x2, depois SHHH x2) que ajusta os limites
--- de "chiado" à sua voz e ao seu microfone. Tecla K = refazer a calibração.
+-- AudioAnalyzer:GetSpectrum() retorna um array vazio para AudioDeviceInput. A banda
+-- alta e medida com um AudioFilter passa-altas ligado a um segundo AudioAnalyzer.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local TECLA_CALIBRAR = Enum.KeyCode.K
 
 ------------------------------------------------------------------
--- CONFIGURAÇÃO (calibre com o painel de log)
+-- CONFIGURAÇÃO
 ------------------------------------------------------------------
 local CONFIG = {
 	DEBUG = true,
 	LINHAS_LOG = 10,
 	BANNER_S = 1.5,           -- s que o aviso "RECONHECIDO" fica na tela
 
-	-- Limiares de RMS (0..1). O piso de ruído é medido automaticamente
-	-- nos primeiros 2 s e somado a estes valores.
+	-- Limiares de RMS (0..1)
 	LIMIAR_INICIO = 0.06,
 	LIMIAR_FIM = 0.035,
-	RUIDO_PISO_MIN = 0.005,   -- piso mínimo para não ficar sensível demais
 	TEMPO_SILENCIO = 0.10,    -- s abaixo do limiar antes de fechar o som
 	COOLDOWN = 0.20,          -- s de pausa após cada comando
 
@@ -55,8 +46,6 @@ local CONFIG = {
 	FRAC_FRICATIVA = 0.15,    -- fração dos quadros do som que precisa ser chiado
 	QUADROS_FRIC_MIN = 4,     -- mínimo de quadros de chiado (~65 ms)
 	ALTA_MIN = 0.006,         -- piso do limiar de início da banda alta
-	MULT_RUIDO_ALTA = 4,      -- limiar da banda alta = ruído da banda x isto
-	CALIBRAR_ALTAS = true,    -- false pula a calibração e usa os valores acima
 }
 
 ------------------------------------------------------------------
@@ -267,33 +256,10 @@ wireAlta.SourceInstance = filtroAlta
 wireAlta.TargetInstance = analyzerAlta
 wireAlta.Parent = analyzerAlta
 
-------------------------------------------------------------------
--- Medição de piso de ruído (primeiros 2 s), do sinal inteiro e das altas
-------------------------------------------------------------------
-local pisoRuido = CONFIG.RUIDO_PISO_MIN
-local pisoAlta = 0
-do
-	local n, somaT, somaA = 0, 0, 0
-	local t0 = os.clock()
-	while os.clock() - t0 < 2 do
-		somaT += analyzer.RmsLevel
-		somaA += analyzerAlta.RmsLevel
-		n += 1
-		task.wait(0.05)
-	end
-	if n > 0 then
-		pisoRuido = math.max(CONFIG.RUIDO_PISO_MIN, somaT / n)
-		pisoAlta = somaA / n
-	end
-	log(string.format("piso de ruído: total=%.4f altas=%.4f", pisoRuido, pisoAlta))
-end
-
-local limiarInicio = CONFIG.LIMIAR_INICIO + pisoRuido
-local limiarFim = CONFIG.LIMIAR_FIM + pisoRuido
-local limiarInicioAlta = math.max(CONFIG.ALTA_MIN, pisoAlta * CONFIG.MULT_RUIDO_ALTA)
+local limiarInicio = CONFIG.LIMIAR_INICIO
+local limiarFim = CONFIG.LIMIAR_FIM
+local limiarInicioAlta = CONFIG.ALTA_MIN
 local limiarFimAlta = limiarInicioAlta * 0.6
-local razaoQuadro = CONFIG.RAZAO_QUADRO
-log(string.format("limiares: inicio=%.3f fim=%.3f altas=%.3f", limiarInicio, limiarFim, limiarInicioAlta))
 
 ------------------------------------------------------------------
 -- Estado do segmento sonoro atual
@@ -304,8 +270,6 @@ local ultimoAcima = 0
 local pico = 0
 local quadrosAtivos = 0
 local quadrosFric = 0
-local razoes: { number } = {}   -- fração de energia nas altas, por quadro
-local altasSeg: { number } = {} -- RMS da banda alta, por quadro
 local bloqueadoAte = 0
 
 -- um quadro de som: mede quanto da energia está acima do corte
@@ -313,94 +277,9 @@ local function contarQuadro(rms: number, alta: number)
 	local et = rms * rms
 	local razao = if et > 0 then math.min(alta * alta / et, 1) else 0
 	quadrosAtivos += 1
-	if razao >= razaoQuadro then
+	if razao >= CONFIG.RAZAO_QUADRO then
 		quadrosFric += 1
 	end
-	table.insert(razoes, razao)
-	table.insert(altasSeg, alta)
-end
-
-------------------------------------------------------------------
--- Calibração das altas: AH x2 (vogal) e SHHH x2 (chiado)
-------------------------------------------------------------------
-local PASSOS = {
-	{ tipo = "vogal", texto = "AH (vogal curta)", n = 2 },
-	{ tipo = "fric",  texto = "SHHH (chiado ~1 s)", n = 2 },
-}
-local modoCalib = CONFIG.CALIBRAR_ALTAS
-local passoCalib = 1
-local feitosPasso = 0
-local calibVogal: { number } = {}
-local calibFric: { number } = {}
-local calibAltas: { number } = {}
-
-local function percentil(v: { number }, p: number): number
-	if #v == 0 then
-		return 0
-	end
-	local c = table.clone(v)
-	table.sort(c)
-	return c[math.clamp(math.ceil(#c * p), 1, #c)]
-end
-
-local function reiniciarCalibracao()
-	modoCalib = true
-	passoCalib = 1
-	feitosPasso = 0
-	calibVogal, calibFric, calibAltas = {}, {}, {}
-	log("calibração: diga " .. PASSOS[1].texto .. " " .. PASSOS[1].n .. "x")
-end
-
-local function concluirCalib()
-	modoCalib = false
-	local vogalP90 = percentil(calibVogal, 0.9)
-	local fricMed = percentil(calibFric, 0.5)
-	if fricMed - vogalP90 >= 0.15 then
-		razaoQuadro = vogalP90 + 0.4 * (fricMed - vogalP90)
-		local altaMed = percentil(calibAltas, 0.5)
-		limiarInicioAlta = math.max(pisoAlta * 3, altaMed * 0.3)
-		limiarFimAlta = limiarInicioAlta * 0.6
-		log(string.format("calibrado: vogal=%.2f chiado=%.2f -> limite=%.2f altas>=%.3f",
-			vogalP90, fricMed, razaoQuadro, limiarInicioAlta))
-	else
-		log(string.format("aviso: chiado (%.2f) parecido com vogal (%.2f); mantive os padrões. Baixe FREQ_CORTE_ALTA",
-			fricMed, vogalP90))
-	end
-end
-
-local function registrarCalib(duracao: number)
-	local passo = PASSOS[passoCalib]
-	if duracao < 0.15 or #razoes < 4 then
-		log("curto demais; repita: " .. passo.texto)
-		return
-	end
-	if passo.tipo == "vogal" then
-		for _, r in ipairs(razoes) do
-			table.insert(calibVogal, r)
-		end
-	else
-		for _, r in ipairs(razoes) do
-			table.insert(calibFric, r)
-		end
-		for _, a in ipairs(altasSeg) do
-			table.insert(calibAltas, a)
-		end
-	end
-	feitosPasso += 1
-	log(string.format("ok %s (%d/%d)", passo.texto, feitosPasso, passo.n))
-	if feitosPasso >= passo.n then
-		passoCalib += 1
-		feitosPasso = 0
-		if passoCalib > #PASSOS then
-			concluirCalib()
-		else
-			log("agora diga " .. PASSOS[passoCalib].texto .. " " .. PASSOS[passoCalib].n .. "x")
-		end
-	end
-end
-
-if modoCalib then
-	reiniciarCalibracao()
 end
 
 ------------------------------------------------------------------
@@ -425,11 +304,6 @@ local function fecharSegmento(agora: number)
 
 	ativo = false
 	bloqueadoAte = agora + CONFIG.COOLDOWN
-
-	if modoCalib then
-		registrarCalib(duracao)
-		return
-	end
 
 	local nome = classificar(duracao, pico, fracFric, quadrosFric)
 
@@ -457,13 +331,8 @@ RunService.Heartbeat:Connect(function()
 	local picoAtual = analyzer.PeakLevel
 
 	if CONFIG.DEBUG then
-		local estado = ""
-		if modoCalib then
-			local passo = PASSOS[math.min(passoCalib, #PASSOS)]
-			estado = string.format("CALIBRANDO: diga %s (%d/%d)", passo.texto, feitosPasso, passo.n)
-		end
-		cabecalho = string.format("rms=%.3f altas=%.3f piso=%.3f %s\n%s",
-			rms, alta, pisoRuido, if ativo then "[GRAVANDO]" else "", estado)
+		cabecalho = string.format("rms=%.3f altas=%.3f %s",
+			rms, alta, if ativo then "[GRAVANDO]" else "")
 		atualizarPainel()
 	end
 
@@ -484,8 +353,6 @@ RunService.Heartbeat:Connect(function()
 			pico = picoAtual
 			quadrosAtivos = 0
 			quadrosFric = 0
-			table.clear(razoes)
-			table.clear(altasSeg)
 			contarQuadro(rms, alta)
 		end
 		return
@@ -499,12 +366,5 @@ RunService.Heartbeat:Connect(function()
 
 	if agora - ultimoAcima >= CONFIG.TEMPO_SILENCIO then
 		fecharSegmento(agora)
-	end
-end)
-
-UserInputService.InputBegan:Connect(function(tecla: InputObject, processado: boolean)
-	if not processado and tecla.KeyCode == TECLA_CALIBRAR then
-		ativo = false
-		reiniciarCalibracao()
 	end
 end)

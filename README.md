@@ -58,7 +58,7 @@ Os botoes de ataque, sprint, parry e dash tambem podem ser usados em dispositivo
 
 ### Comando por voz experimental
 
-`StarterPlayerScripts/Sound.client.luau` requer um `AudioDeviceInput` disponivel no cliente e classifica comandos falados. A calibracao inicial pede duas vogais (`AH`) e dois chiados (`SHHH`); pressione `K` para calibrar novamente.
+`StarterPlayerScripts/Sound.client.luau` requer um `AudioDeviceInput` disponivel no cliente e classifica comandos falados usando limiares fixos definidos no proprio script.
 
 | Som reconhecido | Acao |
 | --- | --- |
