@@ -25,8 +25,6 @@ local player = Players.LocalPlayer
 -- CONFIGURAÇÃO
 ------------------------------------------------------------------
 local CONFIG = {
-	BANNER_S = 1.5,           -- s que o aviso "RECONHECIDO" fica na tela
-
 	-- Limiares de RMS (0..1)
 	LIMIAR_INICIO = 0.06,
 	LIMIAR_FIM = 0.035,
@@ -116,7 +114,7 @@ local ROTULO: { [string]: string } = {
 	["vogal_longa"]     = "AAAH",
 }
 
--- O que cada som faz (aparece no aviso "RECONHECIDO")
+-- O que cada som faz (aparece no log do console)
 local DESCRICAO: { [string]: string } = {
 	["plosiva_curta"]   = "fireball",
 	["fricativa_curta"] = "ataque",
@@ -126,45 +124,10 @@ local DESCRICAO: { [string]: string } = {
 }
 
 ------------------------------------------------------------------
--- Log no console e aviso na tela
+-- Log no console
 ------------------------------------------------------------------
-local banner: TextLabel? = nil
-local bannerAte = 0
-
 local function log(msg: string)
 	print(msg)
-end
-
-local function mostrarBanner(texto: string, cor: Color3)
-	local b = banner
-	if b then
-		b.Text = texto
-		b.TextColor3 = cor
-		b.Visible = true
-		bannerAte = os.clock() + CONFIG.BANNER_S
-	end
-end
-
-do
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SoundFeedback"
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
-
-	local b = Instance.new("TextLabel")
-	b.Name = "Reconhecido"
-	b.AnchorPoint = Vector2.new(0.5, 0)
-	b.Position = UDim2.fromScale(0.5, 0.08)
-	b.Size = UDim2.fromOffset(480, 56)
-	b.BackgroundColor3 = Color3.new(0, 0, 0)
-	b.BackgroundTransparency = 0.35
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 26
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Text = ""
-	b.Visible = false
-	b.Parent = gui
-	banner = b
 end
 
 ------------------------------------------------------------------
@@ -282,7 +245,6 @@ local function fecharSegmento(agora: number)
 	if nome and comandos[nome] then
 		local texto = string.format("RECONHECIDO: %s (%s)", ROTULO[nome] or nome, DESCRICAO[nome] or nome)
 		log(texto)
-		mostrarBanner(texto, Color3.fromRGB(80, 255, 120))
 		task.spawn(comandos[nome])
 	end
 end
@@ -295,11 +257,6 @@ RunService.Heartbeat:Connect(function()
 	local rms = analyzer.RmsLevel
 	local alta = analyzerAlta.RmsLevel
 	local picoAtual = analyzer.PeakLevel
-
-	local b = banner
-	if b and b.Visible and agora > bannerAte then
-		b.Visible = false
-	end
 
 	if agora < bloqueadoAte then
 		return
