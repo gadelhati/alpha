@@ -65,8 +65,8 @@ Os botoes de ataque, sprint, parry e dash tambem podem ser usados em dispositivo
 | `PA` | Fireball na direcao da camera |
 | `SHA` | Ataque `PunchR` |
 | `SHAAA` | Dash para tras |
-| `AH` | Alterna sprint |
-| `AAAH` | Alterna block |
+| `AH` | Alterna block |
+| `AAAH` | Alterna sprint |
 
 O prototipo envia pedidos aos mesmos RemoteEvents que o jogo. Os estados alternados pela voz sao locais ao script; evite misturar esses toggles com o sprint/block acionados por outros controles.
 

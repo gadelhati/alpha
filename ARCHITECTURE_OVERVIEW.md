@@ -93,7 +93,7 @@ O servidor cria estes eventos diretamente dentro de `ReplicatedStorage`:
 ## Pontos de atencao conhecidos
 
 - Ha dois sistemas de dash ativos: o fluxo integrado `DefenseEvent`/`DefenseController` e o fluxo antigo `DashEvent`/`ClientDash`. Eles tem controles e validacoes distintos; alteracoes devem deixar claro qual sistema esta sendo modificado.
-- `Sound.client.luau` e um prototipo opcional de controle por voz que envia pedidos aos remotes principais. Os toggles locais de sprint/block nao sincronizam o estado iniciado por outros controles.
+- `Sound.client.luau` e um prototipo opcional de controle por voz. O ataque `SHA` passa por um `BindableFunction` local para reutilizar `CombatController`; os outros comandos chamam os RemoteEvents existentes. Os toggles locais de sprint/block nao sincronizam o estado iniciado por outros controles.
 - `DefenseHandler.CalculateDamageReduction` existe, mas o dano melee e o da fireball sao aplicados diretamente pelos respectivos handlers. Block, parry e i-frames nao afetam esses danos ate que o calculo de defesa seja conectado aos pontos de aplicacao.
 - `PlayerStatsManager` contem metodos auxiliares que nao participam dos handlers atuais; antes de adicionar dependencias entre esses modulos, defina qual componente sera dono de cada estado.
 - A criacao de Tools e o auto-give sao de teste. `AUTO_GIVE_TOOLS` esta `true` no script de criacao.

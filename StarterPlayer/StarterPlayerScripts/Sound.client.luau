@@ -9,8 +9,8 @@
 --   PA    -> plosiva curta   -> fireball
 --   SHA   -> fricativa curta -> ataque melee
 --   SHAAA -> fricativa longa -> recuar / dash
---   AH    -> vogal curta     -> avançar / sprint
---   AAAH  -> vogal longa     -> escudo / block
+--   AH    -> vogal curta     -> escudo / block
+--   AAAH  -> vogal longa     -> avançar / sprint
 --
 -- AudioAnalyzer:GetSpectrum() retorna um array vazio para AudioDeviceInput. A banda
 -- alta e medida com um AudioFilter passa-altas ligado a um segundo AudioAnalyzer.
@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
+local voiceAttackRequest = player:WaitForChild("VoiceAttackRequest") :: BindableFunction
 
 ------------------------------------------------------------------
 -- CONFIGURAÇÃO
@@ -75,24 +76,21 @@ local function disparar(nome: string)
 			remote:FireServer(camera.CFrame.Position + camera.CFrame.LookVector * 50)
 		end
 	elseif nome == "ataque" then
-		local remote = getRemote("CombatEvent")
-		if remote then
-			remote:FireServer("PunchR", "RightHand")
-		end
+		voiceAttackRequest:Invoke()
 	elseif nome == "recuar" then
 		local remote = getRemote("DefenseEvent")
 		if remote then
 			remote:FireServer("Dash", "S")
 		end
-	elseif nome == "avancar" then
-		voiceSprinting = not voiceSprinting
-		sprintEvent:FireServer(voiceSprinting)
 	elseif nome == "escudo" then
 		local remote = getRemote("DefenseEvent")
 		if remote then
 			voiceBlocking = not voiceBlocking
 			remote:FireServer(voiceBlocking and "BlockStart" or "BlockEnd")
 		end
+	elseif nome == "avancar" then
+		voiceSprinting = not voiceSprinting
+		sprintEvent:FireServer(voiceSprinting)
 	end
 end
 
@@ -101,8 +99,8 @@ local comandos: { [string]: () -> () } = {
 	["plosiva_curta"]   = function() disparar("fireball") end,
 	["fricativa_curta"] = function() disparar("ataque")   end,
 	["fricativa_longa"] = function() disparar("recuar")   end,
-	["vogal_curta"]     = function() disparar("avancar")  end,
-	["vogal_longa"]     = function() disparar("escudo")   end,
+	["vogal_curta"]     = function() disparar("escudo")   end,
+	["vogal_longa"]     = function() disparar("avancar")  end,
 }
 
 -- Rótulos legíveis para o log
@@ -119,8 +117,8 @@ local DESCRICAO: { [string]: string } = {
 	["plosiva_curta"]   = "fireball",
 	["fricativa_curta"] = "ataque",
 	["fricativa_longa"] = "recuar",
-	["vogal_curta"]     = "avançar",
-	["vogal_longa"]     = "escudo",
+	["vogal_curta"]     = "escudo",
+	["vogal_longa"]     = "avançar",
 }
 
 ------------------------------------------------------------------

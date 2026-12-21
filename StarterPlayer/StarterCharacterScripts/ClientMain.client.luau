@@ -47,6 +47,28 @@ local fireballController
 local martialArtsController
 local defenseController
 
+local voiceAttackRequest = player:FindFirstChild("VoiceAttackRequest")
+if not voiceAttackRequest then
+	voiceAttackRequest = Instance.new("BindableFunction")
+	voiceAttackRequest.Name = "VoiceAttackRequest"
+end
+
+local voiceAttackFunction = voiceAttackRequest :: BindableFunction
+voiceAttackFunction.OnInvoke = function()
+	if not combatController then
+		return false
+	end
+
+	for _, attack in ipairs(MartialArtsConfig.Styles.Basic.Attacks) do
+		if attack.type == "PunchR" then
+			return combatController:tryAttack(attack.type, attack.limb, attack.threshold)
+		end
+	end
+
+	return false
+end
+voiceAttackFunction.Parent = player
+
 -- Função para precarregar assets
 local function preloadAssets()
 	local assetsToLoad = {}
