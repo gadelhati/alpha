@@ -25,8 +25,6 @@ local player = Players.LocalPlayer
 -- CONFIGURAÇÃO
 ------------------------------------------------------------------
 local CONFIG = {
-	DEBUG = true,
-	LINHAS_LOG = 10,
 	BANNER_S = 1.5,           -- s que o aviso "RECONHECIDO" fica na tela
 
 	-- Limiares de RMS (0..1)
@@ -128,27 +126,13 @@ local DESCRICAO: { [string]: string } = {
 }
 
 ------------------------------------------------------------------
--- Painel de log e aviso na tela
+-- Log no console e aviso na tela
 ------------------------------------------------------------------
-local label: TextLabel? = nil
 local banner: TextLabel? = nil
 local bannerAte = 0
-local linhas: { string } = {}
-local cabecalho = ""
-
-local function atualizarPainel()
-	if label then
-		label.Text = cabecalho .. "\n" .. table.concat(linhas, "\n")
-	end
-end
 
 local function log(msg: string)
 	print(msg)
-	table.insert(linhas, msg)
-	if #linhas > CONFIG.LINHAS_LOG then
-		table.remove(linhas, 1)
-	end
-	atualizarPainel()
 end
 
 local function mostrarBanner(texto: string, cor: Color3)
@@ -163,25 +147,9 @@ end
 
 do
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "LogSom"
+	gui.Name = "SoundFeedback"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-
-	if CONFIG.DEBUG then
-		local l = Instance.new("TextLabel")
-		l.Size = UDim2.fromOffset(520, 230)
-		l.Position = UDim2.fromOffset(10, 10)
-		l.BackgroundColor3 = Color3.new(0, 0, 0)
-		l.BackgroundTransparency = 0.4
-		l.TextColor3 = Color3.new(1, 1, 1)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.TextYAlignment = Enum.TextYAlignment.Top
-		l.Font = Enum.Font.Code
-		l.TextSize = 14
-		l.Text = "aguardando microfone..."
-		l.Parent = gui
-		label = l
-	end
 
 	local b = Instance.new("TextLabel")
 	b.Name = "Reconhecido"
@@ -307,11 +275,9 @@ local function fecharSegmento(agora: number)
 
 	local nome = classificar(duracao, pico, fracFric, quadrosFric)
 
-	if CONFIG.DEBUG then
-		local rotulo = if nome then (ROTULO[nome] or nome) else "-"
-		log(string.format("[som] dur=%.2fs pico=%.2f chiado=%d%% -> %s (%s)",
-			duracao, pico, math.floor(fracFric * 100 + 0.5), tostring(nome), rotulo))
-	end
+	local rotulo = if nome then (ROTULO[nome] or nome) else "-"
+	log(string.format("[som] dur=%.2fs pico=%.2f chiado=%d%% -> %s (%s)",
+		duracao, pico, math.floor(fracFric * 100 + 0.5), tostring(nome), rotulo))
 
 	if nome and comandos[nome] then
 		local texto = string.format("RECONHECIDO: %s (%s)", ROTULO[nome] or nome, DESCRICAO[nome] or nome)
@@ -329,12 +295,6 @@ RunService.Heartbeat:Connect(function()
 	local rms = analyzer.RmsLevel
 	local alta = analyzerAlta.RmsLevel
 	local picoAtual = analyzer.PeakLevel
-
-	if CONFIG.DEBUG then
-		cabecalho = string.format("rms=%.3f altas=%.3f %s",
-			rms, alta, if ativo then "[GRAVANDO]" else "")
-		atualizarPainel()
-	end
 
 	local b = banner
 	if b and b.Visible and agora > bannerAte then
