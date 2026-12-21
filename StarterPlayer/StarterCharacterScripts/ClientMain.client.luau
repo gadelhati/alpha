@@ -91,38 +91,13 @@ end
 
 -- Função para criar losangos na GUI
 local function createDiamonds()
-	local diamondSize = ConfigModule.GameplaySettings.DiamondSize
 	local padding = ConfigModule.GameplaySettings.Padding
-	local offset = (diamondSize / 1.414) + padding
-
-	-- Posições dos losangos principais (cruz)
-	local mainPositions = {
-		UDim2.new(0.5, 0, 0.5, -offset),  -- Cima
-		UDim2.new(0.5, 0, 0.5, offset),   -- Baixo
-		UDim2.new(0.5, offset, 0.5, 0),   -- Direita
-		UDim2.new(0.5, -offset, 0.5, 0)   -- Esquerda
-	}
-
-	-- IMPORTANTE: Criar losangos do estilo básico inicialmente
-	-- O MartialArtsController vai trocar quando equipar Tool
 	local basicStyle = MartialArtsConfig.Styles.Basic
-	for i, attack in ipairs(basicStyle.Attacks) do
-		guiManager:createDiamond(
-			guiManager.staminaFrame,
-			mainPositions[i],
-			diamondSize,
-			attack.color,
-			attack.image,
-			attack.threshold,
-			attack.type,
-			attack.limb,
-			function(actionType, limb, threshold)
-				combatController:tryAttack(actionType, limb, threshold)
-			end
-		)
-	end
+	guiManager:createAttackDiamonds(basicStyle.Attacks, function(actionType, limb, threshold)
+		combatController:tryAttack(actionType, limb, threshold)
+	end)
 
-	-- Criar losangos laterais (corrida e danças) - ESTES NÃO MUDAM
+	-- Criar losangos laterais (corrida e danças)
 	local smallSize = ConfigModule.GameplaySettings.SmallDiamondSize
 	local smallPadding = padding * 2
 	local smallOffset = smallSize + smallPadding

@@ -1,110 +1,73 @@
 # Instrucoes para agentes
 
-Este repositorio contem a implementacao de um jogo Roblox em Luau. Os agentes devem preservar o comportamento do projeto e manter o codigo compativel com o runtime do Roblox Studio.
+Este repositorio contem um jogo Roblox em Luau. Preserve o comportamento existente, mantenha compatibilidade com Roblox Studio e prefira mudancas pequenas, coesas e simples.
 
-## Estrutura esperada no Roblox
+## Mapa do projeto
 
-O nome das pastas no disco e uma representacao do caminho no Explorer do Roblox:
+As pastas espelham os servicos do Explorer:
 
-- `ReplicatedStorage/` -> `game.ReplicatedStorage`
-  - Modulos compartilhados e controladores executados no cliente.
-- `ServerScriptServer/` -> `game.ServerScriptService`
-  - Scripts principais, handlers e modulos executados no servidor.
-- `StarterPlayer/StarterCharacterScripts/` -> `StarterPlayer > StarterCharacterScripts`
-- `StarterPlayer/StarterPlayerScripts/` -> `StarterPlayer > StarterPlayerScripts`
+- `ReplicatedStorage/Modules/` -> modulos compartilhados e controladores do cliente.
+- `ServerScriptService/` -> scripts e modulos autoritativos do servidor.
+- `StarterPlayer/StarterCharacterScripts/` -> scripts recriados com cada personagem.
+- `StarterPlayer/StarterPlayerScripts/` -> scripts do cliente independentes do personagem.
 
-Nao renomeie arquivos ou remova a estrutura `.luau` sem necessidade: os scripts possuem metadados de contexto no proprio nome e o projeto atual nao usa uma configuracao Rojo/Foreman no repositorio.
+Nao renomeie arquivos ou remova a extensao `.luau` sem necessidade. O repositorio nao tem configuracao Rojo/Foreman nem suite automatizada de build.
 
-## Fluxo arquitetural
+## Limites de responsabilidade
 
-- O cliente deve apenas reagir a input, tocar animacoes e chamar `RemoteEvents`.
-- O servidor deve validar todos os recursos, cooldowns, estados, danos e posicoes recebidas.
-- Configuracoes compartilhadas ficam em `ReplicatedStorage/Modules/`.
-- Autoridade de dados, combate, movimento, defesa e persistencia fica em `ServerScriptService/`.
-- Recursos persistidos ficam no DataStore do jogador: nivel e XP.
-- Inputs e UI nao sao garantia: nunca confie no cliente para calcular dano ou consumir recursos.
+- Cliente: input, animacoes, sons e interface; solicita acoes por RemoteEvents.
+- Servidor: valida ataques, recursos, cooldowns, estados, danos, movimento e dados persistidos.
+- Configuracoes visuais e compartilhadas ficam em `ReplicatedStorage/Modules/`.
+- Dados de nivel e XP sao gerenciados por `ServerScriptService/Modules/PlayerDataManager.luau`.
+- Nunca confie no cliente para calcular dano, conceder XP ou definir posicoes finais.
 
-## Alteracoes de codigo
+Leia [ARCHITECTURE_OVERVIEW.md](./ARCHITECTURE_OVERVIEW.md) para os fluxos e contratos entre sistemas.
 
-- Use Luau idiomatico, indentacao por tabulacao e nomes em camelCase para funcoes e variaveis locais.
-- Preserve classes existentes implementadas com `table`, `setmetatable` e `__index`.
-- Metodos de instancia usam `function Classe:Metodo(...)`; funcoes simples usam `function Nome(...)`.
-- Use `task.wait`, `task.spawn`, `task.delay` e `task.cancel` em vez de primitivas antigas quando houver substituicao direta.
-- Use `WaitForChild`/`FindFirstChild` para referencias esperadas e trate instancias ausentes de forma explicita.
-- Desconecte ou cancele timers, tasks e conexoes em rotinas de cleanup quando um personagem ou jogador sair.
-- Evite vazamentos em tabelas indexadas por `Player` ou `UserId`; limpe os estados em `CleanupPlayer`/`Cleanup`.
-- Preserve feedback ao jogador por RemoteEvents ou `SetCore("SendNotification")`.
+## Convencoes
 
-## Configuracoes
+- Use Luau idiomatico, tabulacao e camelCase para variaveis locais e funcoes.
+- Preserve classes baseadas em `table`, `setmetatable` e `__index`; metodos usam `function Classe:Metodo(...)`.
+- Prefira `task.wait`, `task.spawn`, `task.delay` e `task.cancel`.
+- Aguarde ou verifique instancias esperadas com `WaitForChild`/`FindFirstChild` e trate ausencia explicitamente.
+- Limpe conexoes, tarefas e tabelas indexadas por jogador/personagem durante respawn ou saida.
+- Preserve notificacoes e feedback existentes ao jogador.
+- Reutilize configuracoes e helpers existentes; evite duplicar regras ou layouts entre controladores.
 
-- `ConfigModule.luau`: assets, custos de stamina do cliente, UI e parametros gerais.
-- `MartialArtsConfig.luau`: estilos basicos e estilos associados a Tools.
-- `DefenseSystemConfig.luau`: dash, block, parry e reducao de dano.
-- `ServerConfig.server.luau`: vida, stamina, mana, dano, sprint, nivelamento e DataStore.
-- `FireballConfig.server.luau`: custo, dano, velocidade e vida da fireball.
+## Configuracao e consistencia
 
-Ao alterar um valor compartilhado, verifique explicitamente os modulos cliente e servidor que o utilizam. Mantenha os nomes dos ataques e membros consistentes entre `MartialArtsConfig`, `ConfigModule`, `CombatController` e `CombatHandler`.
+- `ConfigModule.luau`: assets, UI, combos, pulo duplo, fireball e parametros usados pelo cliente.
+- `MartialArtsConfig.luau`: estilos, golpes, custos e membros associados.
+- `DefenseSystemConfig.luau`: parametros de dash, block e parry.
+- `ServerConfig.luau`: combate, movimento, atributos, nivelamento e DataStore.
+- `FireballConfig.luau`: custo, dano, velocidade e vida da fireball no servidor.
 
-## Remotes
+Ao alterar ataques, mantenha `MartialArtsConfig`, `CombatController` e `CombatHandler` consistentes. Ao alterar valores compartilhados, verifique todos os consumidores cliente/servidor.
 
-Os Remotes ativos sao criados ou esperados em `ServerMain.server.luau`:
+## RemoteEvents
 
-- `CombatEvent`: ataque do cliente para o servidor.
-- `CombatFeedback`: feedback de ataque/fireball para o cliente.
-- `SprintEvent`: estado de corrida bidirecional.
-- `SprintFeedback`: notificacoes de sprint.
-- `ComboEvent`: acerto e dano para a UI de combo.
-- `FireballEvent`: posicao de lancamento da fireball.
-- `DefenseEvent`: dash, block e parry.
-- `DefenseFeedback`: feedback de defesa.
+`ServerMain.server.luau` cria os remotes principais diretamente em `ReplicatedStorage`:
 
-Ao criar um novo RemoteEvent:
+- Cliente -> servidor: `CombatEvent`, `FireballEvent`, `DefenseEvent`.
+- Bidirecional: `SprintEvent`.
+- Servidor -> cliente: `CombatFeedback`, `SprintFeedback`, `ComboEvent`, `DefenseFeedback`.
 
-1. Declare a criacao ou busca em `ServerMain.server.luau`.
-2. Aguarde o mesmo nome no cliente.
-3. Valide o formato e os limites dos argumentos no servidor.
-4. Atualize este documento e o README quando a API remota mudar.
+O dash legado tambem declara `DashEvent` em `ServerDash.server.luau`; nao confunda esse fluxo separado com `DefenseEvent`. Antes de adicionar ou alterar um RemoteEvent, atualize seus produtores, consumidores e a documentacao.
 
-## Persistencia e seguranca
+## Persistencia e estado
 
-- `PlayerDataManager` e a fonte dos dados persistidos de nivel e XP.
-- Use `pcall` e as tentativas definidas em `ServerConfig.DataStore` ao acessar DataStores.
-- Salve ao atualizar dados e ao remover o jogador, mas evite salvar em excesso.
-- `UserId` deve ser usado como chave persistente ou cache quando aplicavel.
-- Nunca envie dano, XP, recursos ou posicoes finais do cliente como dados confiaveis.
-- O servidor deve impedir ataques quando o jogador estiver morto, sem stamina, em cooldown ou com personagem invalido.
+- A fonte de verdade de nivel e XP e `PlayerDataManager`; use `UserId` como chave persistente.
+- Acesse DataStores com `pcall` e as tentativas configuradas em `ServerConfig.DataStore`.
+- Salve ao atualizar/remover dados sem criar salvamentos excessivos.
+- O servidor deve validar personagem vivo, cooldown, stamina/mana e argumentos remotos.
+- Ao alterar defesa ou dano, considere melee e fireball. `DefenseHandler.CalculateDamageReduction` precisa estar conectado ao ponto de aplicacao do dano para afetar ataques.
 
-## Sistemas conhecidos
+## Validacao
 
-- `CombatHandler`: stamina, cooldown, hitbox de membros e XP por acerto.
-- `SprintHandler`: velocidade por nivel e consumo de stamina.
-- `PlayerStatsManager`: vida, stamina, mana e regeneracao por personagem.
-- `FireballHandler`: validacao, projeteis, dano e XP.
-- `DefenseHandler`: estados de dash, block, parry e stun.
-- `MartialArtsController`: troca de golpes conforme a Tool equipada.
+Nao ha build ou testes automatizados configurados. Para mudancas de codigo, valide no Roblox Studio:
 
-Ao alterar combate ou defesa, considere todas as formas de dano: melee, fireball e futuros projeteis. A reducao de dano em `DefenseHandler` deve ser conectada ao ponto real de aplicacao do dano; nao adicionamos essa chamada apenas na configuracao.
+1. Sincronize as pastas para os servicos listados acima e inicie Play Test com servidor.
+2. Confira entrada de jogador, respawn, morte e saida.
+3. Teste os fluxos afetados e estados invalidos (argumento ausente, membro invalido, recurso insuficiente, cooldown e personagem morto).
+4. Verifique Output do cliente/servidor.
 
-## Testes e validacao
-
-Nao existe suite automatizada ou arquivo de build configurado neste repositorio. A validacao principal deve ser feita no Roblox Studio:
-
-1. Sincronize as pastas para os servicos correspondentes.
-2. Inicie uma sessao com pelo menos um servidor de teste.
-3. Verifique o jogador ja existente e o fluxo de `PlayerAdded`.
-4. Teste respawn, morte, saida e entrada de jogador.
-5. Teste stamina, mana, XP, level up e auto-save.
-6. Teste ataque, sprint, fireball, dash, block, parry e troca de Tool.
-7. Confira logs do servidor e warnings no Output do Studio.
-
-Para mudancas no servidor, teste tambem os casos invalidos: argumentos remotos ausentes, membros inexistentes, stamina insuficiente, cooldown ativo e personagem morto.
-
-## Ferramentas
-
-Use os comandos disponiveis no ambiente apenas para ler, alterar e validar arquivos. Depois de editar um `.luau`, revise o diff e procure por:
-
-- `require` apontando para modulos inexistentes.
-- nomes de instancias divergentes.
-- conexoes criadas em respawn que nao sao limpas.
-- argumentos remotos nao validados.
-- accessos a `Character` sem aguardar ou verificar existencia.
+Antes de concluir, procure por `require` quebrado, nomes divergentes de instancias/remotes, conexoes/tarefas sem cleanup e acessos inseguros a `Character`.

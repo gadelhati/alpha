@@ -91,38 +91,9 @@ end
 
 -- Atualizar losangos com novos golpes
 function MartialArtsController:updateDiamonds()
-	-- Limpar losangos atuais
-	self.guiManager:clearMainDiamonds()
-
-	-- Criar novos losangos com golpes do estilo atual
-	local diamondSize = 45 -- ConfigModule.GameplaySettings.DiamondSize
-	local padding = 5
-	local offset = (diamondSize / 1.414) + padding
-
-	local mainPositions = {
-		UDim2.new(0.5, 0, 0.5, -offset),  -- Cima
-		UDim2.new(0.5, 0, 0.5, offset),   -- Baixo
-		UDim2.new(0.5, offset, 0.5, 0),   -- Direita
-		UDim2.new(0.5, -offset, 0.5, 0)   -- Esquerda
-	}
-
-	for i, attack in ipairs(self.currentStyle.Attacks) do
-		if mainPositions[i] then
-			self.guiManager:createDiamond(
-				self.guiManager.staminaFrame,
-				mainPositions[i],
-				diamondSize,
-				attack.color,
-				attack.image,
-				attack.threshold,
-				attack.type,
-				attack.limb,
-				function(actionType, limb, threshold)
-					self.combatController:tryAttack(actionType, limb, threshold)
-				end
-			)
-		end
-	end
+	self.guiManager:createAttackDiamonds(self.currentStyle.Attacks, function(actionType, limb, threshold)
+		self.combatController:tryAttack(actionType, limb, threshold)
+	end)
 
 	print("🥋 Losangos atualizados com " .. #self.currentStyle.Attacks .. " golpes de " .. self.currentStyle.Name)
 end

@@ -281,6 +281,37 @@ function GUIManager:createDiamond(parent, position, size, color, imageId, thresh
 	return diamondData
 end
 
+function GUIManager:createAttackDiamonds(attacks, onActivated)
+	self:clearMainDiamonds()
+
+	local settings = self.config.GameplaySettings
+	local size = settings.DiamondSize
+	local offset = (size / 1.414) + settings.Padding
+	local positions = {
+		UDim2.new(0.5, 0, 0.5, -offset),
+		UDim2.new(0.5, 0, 0.5, offset),
+		UDim2.new(0.5, offset, 0.5, 0),
+		UDim2.new(0.5, -offset, 0.5, 0)
+	}
+
+	for index, attack in ipairs(attacks) do
+		local position = positions[index]
+		if position then
+			self:createDiamond(
+				self.staminaFrame,
+				position,
+				size,
+				attack.color,
+				attack.image,
+				attack.threshold,
+				attack.type,
+				attack.limb,
+				onActivated
+			)
+		end
+	end
+end
+
 function GUIManager:updateGUI()
 	local leaderstats = self.player:FindFirstChild("leaderstats")
 

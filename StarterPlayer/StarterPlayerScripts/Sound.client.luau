@@ -60,41 +60,53 @@ local CONFIG = {
 }
 
 ------------------------------------------------------------------
--- COMANDOS: conecte aos RemoteEvents do Alpha
+-- COMANDOS enviados aos RemoteEvents do Alpha
 ------------------------------------------------------------------
--- O projeto pai expõe estes RemoteEvents (ver README):
---   FireballEvent, CombatEvent, SprintEvent, DefenseEvent
--- Descomente e ajuste os nomes conforme o ClientMain do Alpha.
-local function disparar(nome: string)
-	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-		or ReplicatedStorage:FindFirstChild("RemoteEvents")
-	if not remotes then
-		warn("[Som] pasta de RemoteEvents não encontrada; comando:", nome)
-		return
+local voiceSprinting = false
+local voiceBlocking = false
+
+local sprintEvent = ReplicatedStorage:WaitForChild("SprintEvent") :: RemoteEvent
+sprintEvent.OnClientEvent:Connect(function(isSprinting: boolean)
+	if not isSprinting then
+		voiceSprinting = false
+	end
+end)
+
+local function getRemote(name: string): RemoteEvent?
+	local remote = ReplicatedStorage:FindFirstChild(name)
+	if remote and remote:IsA("RemoteEvent") then
+		return remote
 	end
 
+	warn("[Som] RemoteEvent nao encontrado:", name)
+	return nil
+end
+
+local function disparar(nome: string)
 	if nome == "fireball" then
-		local ev = remotes:FindFirstChild("FireballEvent")
-		if ev and ev:IsA("RemoteEvent") then
-			-- posição alvo: use o mouse ou a frente do personagem
-			local cam = workspace.CurrentCamera
-			local alvo = cam and cam.CFrame.LookVector * 50 or Vector3.new(0, 0, -50)
-			ev:FireServer(alvo)
+		local remote = getRemote("FireballEvent")
+		local camera = workspace.CurrentCamera
+		if remote and camera then
+			remote:FireServer(camera.CFrame.Position + camera.CFrame.LookVector * 50)
 		end
 	elseif nome == "ataque" then
-		local ev = remotes:FindFirstChild("CombatEvent")
-		if ev and ev:IsA("RemoteEvent") then
-			ev:FireServer("Punch", "RightArm")
+		local remote = getRemote("CombatEvent")
+		if remote then
+			remote:FireServer("PunchR", "RightHand")
 		end
-	elseif nome == "recuar" or nome == "avancar" then
-		local ev = remotes:FindFirstChild("SprintEvent")
-		if ev and ev:IsA("RemoteEvent") then
-			ev:FireServer(nome == "recuar")
+	elseif nome == "recuar" then
+		local remote = getRemote("DefenseEvent")
+		if remote then
+			remote:FireServer("Dash", "S")
 		end
+	elseif nome == "avancar" then
+		voiceSprinting = not voiceSprinting
+		sprintEvent:FireServer(voiceSprinting)
 	elseif nome == "escudo" then
-		local ev = remotes:FindFirstChild("DefenseEvent")
-		if ev and ev:IsA("RemoteEvent") then
-			ev:FireServer("Block", true)
+		local remote = getRemote("DefenseEvent")
+		if remote then
+			voiceBlocking = not voiceBlocking
+			remote:FireServer(voiceBlocking and "BlockStart" or "BlockEnd")
 		end
 	end
 end

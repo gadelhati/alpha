@@ -1,178 +1,116 @@
-# Alpha - Sistema de combate Roblox
+# Alpha
 
-Projeto de jogo Roblox escrito em Luau. Ele combina combate melee, artes marciais equipadas por Tools, corrida, fireball, defesa, progresso por nivel e persistencia via DataStore.
+Jogo Roblox em Luau com combate, estilos de artes marciais, sprint, fireball, defesa, progressao por nivel e persistencia de Level/XP.
 
-Os arquivos nao devem ser executados diretamente fora do Roblox Studio. Eles sao organizados por servico para facilitar a sincronizacao manual ou por uma ferramenta de sincronizacao de projeto.
+O repositorio organiza os scripts por servico Roblox, mas nao inclui configuracao Rojo/Foreman nem build/testes automatizados. A validacao principal deve ser feita no Roblox Studio.
 
-## Funcionalidades
-
-- Combate melee com hitboxes temporarias nos membros.
-- Quatro estilos de artes marciais: Karate, Muay Thai, Kung Fu e Taekwondo.
-- Sistema basico de combo e recompensa de XP por acertos.
-- Corrida com velocidade por nivel e consumo de stamina.
-- Pulo duplo configuravel.
-- Fireball com mana, cooldown, projeteis e dano.
-- Dash, block e parry.
-- Vida, stamina e mana baseados no nivel.
-- Leaderstats persistidos com Level e XP.
-- Auto-save periodico e salvamento ao sair do servidor.
-- Interface com losangos de acoes, barras e controles de defesa.
-
-## Estrutura do projeto
+## Estrutura
 
 ```text
 ReplicatedStorage/
-  Modules/
-    ConfigModule.luau
-    MartialArtsConfig.luau
-    DefenseSystemConfig.luau
-    *Controller.luau
-    *Manager.luau
-
-ServerScriptServer/
-  ServerMain.server.luau
-  ServerDash.server.luau
+  Modules/                 Configuracoes e controladores usados pelo cliente
+ServerScriptService/
+  ServerMain.server.luau   Inicializacao e roteamento de RemoteEvents
+  Modules/                 Handlers, configuracao e dados do servidor
   CreateMartialArtsTools.server.luau
-  Modules/
-    *Handler.server.luau
-    PlayerDataManager.server.luau
-    PlayerStatsManager.server.luau
-    ServerConfig.server.luau
-    FireballConfig.server.luau
-
+  ServerDash.server.luau   Implementacao de dash legado
 StarterPlayer/
-  StarterCharacterScripts/
-  StarterPlayerScripts/
+  StarterCharacterScripts/ Scripts inicializados por personagem
+  StarterPlayerScripts/    Scripts persistentes no cliente
 ```
 
-No Roblox Studio, a estrutura corresponde aos seguintes servicos:
-
-| Pasta do repositorio | Destino no Explorer |
+| Pasta | Destino no Explorer |
 | --- | --- |
 | `ReplicatedStorage/` | `game.ReplicatedStorage` |
-| `ServerScriptServer/` | `game.ServerScriptService` |
+| `ServerScriptService/` | `game.ServerScriptService` |
 | `StarterPlayer/StarterCharacterScripts/` | `StarterPlayer > StarterCharacterScripts` |
 | `StarterPlayer/StarterPlayerScripts/` | `StarterPlayer > StarterPlayerScripts` |
 
-Observacao: o nome `ServerScriptServer/` representa `ServerScriptService` no projeto atual. Ele nao deve ser confundido com `ServerStorage`.
+Veja [ARCHITECTURE_OVERVIEW.md](./ARCHITECTURE_OVERVIEW.md) para a divisao de responsabilidades, fluxos de dados e contratos remotos.
 
-## Inicializacao
+## Instalar e iniciar
 
-1. Abra o projeto em um lugar novo ou existente no Roblox Studio.
-2. Coloque o conteudo de `ReplicatedStorage/` em `ReplicatedStorage`.
-3. Coloque o conteudo de `ServerScriptServer/` em `ServerScriptService`.
-4. Coloque os scripts de `StarterCharacterScripts/` em `StarterPlayer > StarterCharacterScripts`.
-5. Coloque os scripts de `StarterPlayerScripts/` em `StarterPlayer > StarterPlayerScripts`.
-6. Execute `CreateMartialArtsTools.server.luau` uma vez quando quiser recriar as Tools de teste no ReplicatedStorage.
-7. Inicie o Play Test.
+1. Abra um lugar no Roblox Studio.
+2. Copie cada pasta para o servico correspondente na tabela acima.
+3. Inicie Play Test com um servidor.
+4. Habilite acesso a DataStores nas configuracoes do jogo se quiser testar persistencia.
 
-O script `CreateMartialArtsTools.server.luau` possui `AUTO_GIVE_TOOLS = true` por padrao. Nesse modo, todas as Tools sao colocadas no Backpack dos jogadores para facilitar testes. Defina o valor como `false` antes de publicar ou integrar um sistema de inventario.
+`CreateMartialArtsTools.server.luau` cria Tools de teste e, por padrao, entrega todas aos jogadores em cada respawn. Desative `AUTO_GIVE_TOOLS` antes de usar um inventario proprio ou publicar.
 
-## Arquitetura
+## Comandos e controles
 
-### Servidor
+| Acao | Comando |
+| --- | --- |
+| Ataques melee | Ative um dos botoes de ataque (losangos) na interface. Os golpes mudam ao equipar uma Tool de arte marcial. |
+| Sprint | Ative o losango `Run` na interface; o servidor encerra a corrida se o personagem parar ou ficar sem stamina. |
+| Fireball | Pressione `F`; o alvo e a posicao indicada pelo mouse. |
+| Pulo duplo | Pressione o comando normal de pulo novamente enquanto estiver no ar; consome stamina conforme `ConfigModule`. |
+| Parry | Pressione `Q` ou ative o botao de defesa na interface. |
+| Block | Segure `Left Shift`; solte para encerrar. |
+| Dash principal | Mantenha pressionado o botao de dash da interface e pressione `W`, `A`, `S` ou `D` para escolher a direcao. |
+| Estilo marcial | Equipe uma Tool `Karate`, `MuayThai`, `KungFu` ou `Taekwondo`; desequipe para voltar ao combate basico. |
 
-`ServerMain.server.luau` cria ou procura os RemoteEvents, inicia os dados do jogador e encaminha as requisicoes aos handlers.
+Os botoes de ataque, sprint, parry e dash tambem podem ser usados em dispositivos com interface touch. Os comandos podem variar conforme configuracoes e scripts ativos.
 
-- `CombatHandler`: valida ataques, stamina e cooldown; cria hitboxes temporarias.
-- `SprintHandler`: aplica velocidade de sprint e consume stamina.
-- `FireballHandler`: valida mana e cooldown; cria e move projeteis.
-- `DefenseHandler`: processa dash, block e parry.
-- `PlayerStatsManager`: cria e regenera vida, stamina e mana por personagem.
-- `PlayerDataManager`: carrega, salva e atualiza Level/XP no DataStore.
+### Dash legado
 
-### Cliente
+`ClientDash.client.luau` e `ServerDash.server.luau` implementam outro dash por toque duplo de `W`, `A` ou `D`, usando `DashEvent`. Esse fluxo existe em paralelo ao dash principal por `DefenseEvent`; evite habilitar ou alterar os dois como se fossem um unico sistema.
 
-`ClientMain.client.luau` inicializa os controladores do personagem atual e reinicializa os sistemas apos respawn.
+### Comando por voz experimental
 
-- `CombatController`: executa animacoes, sons e solicita ataques ao servidor.
-- `SprintController`: envia ativacao e desativacao de sprint.
-- `FireballController`: coleta a posicao do mouse e envia a fireball.
-- `DefenseController`: trata teclado, botoes, dash, block e parry.
-- `MartialArtsController`: troca os golpes da GUI conforme a Tool equipada.
-- `AnimationManager`, `SoundManager` e `GUIManager`: gerenciam assets e interface.
+`StarterPlayerScripts/Sound.client.luau` requer um `AudioDeviceInput` disponivel no cliente e classifica comandos falados. A calibracao inicial pede duas vogais (`AH`) e dois chiados (`SHHH`); pressione `K` para calibrar novamente.
+
+| Som reconhecido | Acao |
+| --- | --- |
+| `PA` | Fireball na direcao da camera |
+| `SHA` | Ataque `PunchR` |
+| `SHAAA` | Dash para tras |
+| `AH` | Alterna sprint |
+| `AAAH` | Alterna block |
+
+O prototipo envia pedidos aos mesmos RemoteEvents que o jogo. Os estados alternados pela voz sao locais ao script; evite misturar esses toggles com o sprint/block acionados por outros controles.
+
+## Sistemas principais
+
+- Combate melee: custo/cooldown e hitboxes temporarias validados pelo servidor.
+- Estilos: `MartialArtsConfig` define os golpes que aparecem ao equipar uma Tool.
+- Recursos: vida, stamina e mana por personagem; regeneracao e progresso por nivel.
+- Sprint: velocidade vinculada ao nivel, consumo de stamina e encerramento por inatividade.
+- Fireball: custo de mana, cooldown, projeteis, dano e XP configurados no servidor.
+- Defesa: dash, block, parry e stun.
+- Persistencia: `leaderstats.Level` e `leaderstats.XP` salvos no DataStore.
+- UI: barras de recursos, botoes de acao e feedback de combo.
 
 ## Configuracao
 
-Os principais parametros ficam nos modulos abaixo:
+- [ConfigModule.luau](./ReplicatedStorage/Modules/ConfigModule.luau): assets e opcoes de UI, combo, pulo duplo e fireball do cliente.
+- [MartialArtsConfig.luau](./ReplicatedStorage/Modules/MartialArtsConfig.luau): estilos e ataques; e a fonte de verdade para os botoes de combate.
+- [DefenseSystemConfig.luau](./ReplicatedStorage/Modules/DefenseSystemConfig.luau): dash, block, parry e reducao de dano.
+- [ServerConfig.luau](./ServerScriptService/Modules/ServerConfig.luau): combate, movimento, atributos, nivelamento e DataStore.
+- [FireballConfig.luau](./ServerScriptService/Modules/FireballConfig.luau): fireball autoritativa do servidor.
 
-- `ReplicatedStorage/Modules/ConfigModule.luau`: ataques, assets, UI, stamina, combo, pulo duplo e fireball do cliente.
-- `ReplicatedStorage/Modules/MartialArtsConfig.luau`: estilos e golpes das artes marciais.
-- `ReplicatedStorage/Modules/DefenseSystemConfig.luau`: parametros de dash, block e parry.
-- `ServerScriptServer/Modules/ServerConfig.server.luau`: combate, movimento, atributos, nivelamento e DataStore.
-- `ServerScriptServer/Modules/FireballConfig.server.luau`: parametros da fireball no servidor.
-
-Alteracoes de ataque devem manter consistencia entre o tipo de ataque, o membro usado pela hitbox e o custo de stamina.
+Ao alterar golpes, mantenha tipo, membro, animacao e custo consistentes entre as configuracoes e os handlers.
 
 ## RemoteEvents
 
-| Remote | Origem | Uso |
+Os remotes principais sao criados por `ServerMain` diretamente em `ReplicatedStorage`:
+
+| Remote | Direcao | Uso |
 | --- | --- | --- |
-| `CombatEvent` | Cliente -> Servidor | Tipo de ataque e membro |
-| `CombatFeedback` | Servidor -> Cliente | Erros de combate/fireball |
-| `SprintEvent` | Bidirecional | Estado de sprint |
-| `SprintFeedback` | Servidor -> Cliente | Erros e notificacoes de stamina |
-| `ComboEvent` | Servidor -> Cliente | Alvo atingido e dano |
-| `FireballEvent` | Cliente -> Servidor | Posicao alvo da fireball |
-| `DefenseEvent` | Cliente -> Servidor | Dash, block e parry |
-| `DefenseFeedback` | Servidor -> Cliente | Feedback de defesa |
+| `CombatEvent` | Cliente -> servidor | Solicita golpe melee (`attackType`, `limb`). |
+| `FireballEvent` | Cliente -> servidor | Solicita fireball com posicao alvo. |
+| `DefenseEvent` | Cliente -> servidor | Solicita dash, inicio/fim de block e parry. |
+| `SprintEvent` | Bidirecional | Solicita estado de sprint e informa encerramento ao cliente. |
+| `CombatFeedback` | Servidor -> cliente | Erros de combate e fireball. |
+| `SprintFeedback` | Servidor -> cliente | Erros/notificacoes de sprint. |
+| `ComboEvent` | Servidor -> cliente | Alvo atingido e dano para a UI. |
+| `DefenseFeedback` | Servidor -> cliente | Erros de defesa. |
+| `DashEvent` | Cliente -> servidor | Dash legado, separado do `DefenseEvent`. |
 
-## Controles
+Valide no servidor os nomes, tipos e limites dos argumentos sempre que um contrato remoto mudar.
 
-| Acao | Controle |
-| --- | --- |
-| Ataques melee | Losangos da UI |
-| Corrida | Losango lateral Run |
-| Fireball | Tecla F |
-| Pulo duplo | Pulo normal no ar |
-| Parry | Tecla Q |
-| Block | Segurar Left Shift |
-| Dash | Pressionar o botao de dash e escolher W, A, S ou D |
-| Artes marciais | Equipar uma Tool no Backpack |
+## Dados e testes
 
-Os controles exatos podem ser alterados nos modulos de configuracao compartilhada.
+O jogador recebe `leaderstats.Level` e `leaderstats.XP`. O DataStore definido em `ServerConfig.DataStore.Name` usa a chave `Player_<UserId>`. O nivel tambem influencia vida, stamina, mana e velocidade de sprint.
 
-## Dados persistidos
-
-Cada jogador recebe uma pasta `leaderstats` com:
-
-- `Level`
-- `XP`
-
-Os dados sao armazenados no DataStore nomeado por `ServerConfig.DataStore.Name`, com chave `Player_<UserId>`. Em caso de falha temporaria, o sistema usa tentativas e delay configurados em `ServerConfig.DataStore`.
-
-Os dados nao sao usados apenas localmente: o nivel afeta vida, stamina, mana e velocidade de sprint.
-
-## Fluxo de entrada e respawn
-
-Ao entrar no jogo:
-
-1. `PlayerDataManager` carrega Level/XP e cria os leaderstats.
-2. Ao criar o personagem, `PlayerStatsManager` cria os valores de stamina e mana.
-3. `ClientMain` inicializa controladores e interface.
-4. As interfaces e controles sao reconstruidos em cada respawn.
-
-Ao sair, o servidor limpa handlers, cooldowns, tasks e salva os dados do jogador.
-
-## Validacao manual
-
-Nao ha suite de testes automatizada ou configuracao de build neste repositorio. Use o modo Play do Studio e verifique:
-
-- Criacao e espera dos jogadores ja presentes.
-- Entrada, morte e respawn.
-- Ataque, cooldown e consumo de stamina.
-- Dano, XP e level up.
-- Corrida, regeneracao e perda de stamina.
-- Fireball contra alvo e obstaculo.
-- Troca entre estilo basico e artes marciais.
-- Dash, block e parry em cenarios validos e invalidos.
-- Salvamento ao sair e recuperacao do DataStore.
-- Ausencia de erros no Output do servidor e do cliente.
-
-## Consideracoes de desenvolvimento
-
-- A validacao final de recursos e danos deve permanecer no servidor.
-- Antes de adicionar um RemoteEvent, documente o contrato neste README e em `AGENTS.md`.
-- Ao criar uma nova Tool, adicione o estilo correspondente em `MartialArtsConfig.luau`.
-- Ao renomear um ataque ou membro, atualize cliente, servidor e configuracoes.
-- Ao mudar o destino das pastas, preserve a separacao entre ReplicatedStorage, ServerScriptService e StarterPlayer.
+No Studio, teste entrada/saida, respawn, morte, ataques, cooldowns, stamina, mana, sprint, fireball, troca de estilo, dash, block, parry, level up e persistencia. Para chamadas de servidor, inclua casos invalidos e confira os logs de cliente e servidor.

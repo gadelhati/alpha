@@ -23,38 +23,6 @@ ConfigModule.AssetIds = {
 	}
 }
 
--- Configurações de Ataques
-ConfigModule.AttackConfigs = {
-	{
-		type = "PunchL",
-		limb = "LeftHand",
-		threshold = 30,
-		color = Color3.fromRGB(100, 100, 100),
-		image = "rbxassetid://91491122820892"
-	},
-	{
-		type = "PunchR",
-		limb = "RightHand",
-		threshold = 50,
-		color = Color3.fromRGB(100, 100, 100),
-		image = "rbxassetid://91491122820892"
-	},
-	{
-		type = "KickL",
-		limb = "LeftFoot",
-		threshold = 70,
-		color = Color3.fromRGB(100, 100, 100),
-		image = "rbxassetid://91491122820892"
-	},
-	{
-		type = "StrongPunch",
-		limb = "RightHand",
-		threshold = 80,
-		color = Color3.fromRGB(100, 100, 100),
-		image = "rbxassetid://91491122820892"
-	}
-}
-
 -- Configurações de Ações Laterais
 ConfigModule.SideDiamondConfigs = {
 	{
